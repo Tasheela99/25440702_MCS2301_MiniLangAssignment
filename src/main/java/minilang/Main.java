@@ -7,8 +7,10 @@ import java.nio.file.Path;
 
 import minilang.ast.AstPrinter;
 import minilang.ast.Expr;
+import minilang.exception.EvaluationException;
 import minilang.exception.ParseException;
 import minilang.exception.TypeException;
+import minilang.interpreter.Interpreter;
 import minilang.lexer.Lexer;
 import minilang.parser.Parser;
 import minilang.typechecker.TypeChecker;
@@ -20,12 +22,22 @@ public final class Main {
 
     public static void main(String[] args) {
 
-        if (args.length != 2
-                || !(args[0].equals("ast")
-                || args[0].equals("check"))) {
+        boolean astCommand = args.length == 2
+                && args[0].equals("ast");
+
+        boolean checkCommand = args.length == 2
+                && args[0].equals("check");
+
+        boolean runCommand = args.length == 3
+                && args[0].equals("run")
+                && args[2].equals("--scope=static");
+
+        if (!astCommand && !checkCommand && !runCommand) {
 
             System.err.println(
-                    "Usage: java -jar minilang.jar <ast|check> FILE"
+                    "Usage: java -jar minilang.jar "
+                            + "<ast|check> FILE "
+                            + "or run FILE --scope=static"
             );
 
             return;
@@ -44,20 +56,33 @@ public final class Main {
 
             Expr expression = parser.parse();
 
-            if (args[0].equals("ast")) {
+            if (astCommand) {
 
                 System.out.println(
                         AstPrinter.print(expression)
                 );
 
-            } else {
-
-                new TypeChecker().check(expression);
-
-                System.out.println("OK");
+                return;
             }
 
-        } catch (ParseException | TypeException e) {
+            new TypeChecker().check(expression);
+
+            if (checkCommand) {
+
+                System.out.println("OK");
+
+                return;
+            }
+
+            Interpreter interpreter = new Interpreter();
+
+            System.out.println(
+                    interpreter.evaluate(expression)
+            );
+
+        } catch (ParseException
+                 | TypeException
+                 | EvaluationException e) {
 
             System.out.println(e.getMessage());
 
