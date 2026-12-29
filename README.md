@@ -9,7 +9,7 @@ MiniLang is a small expression language implemented as a Java 17 command-line ap
 | Name | Tasheela Jayawickrama |
 | Index number | 25440702 |
 | Submission | Individual |
-| Repository | [https://github.com/Tasheela99/25440702_MCS2301_MiniLangAssignment.git] |
+| Repository | https://github.com/Tasheela99/25440702_MCS2301_MiniLangAssignment.git |
 | Unlisted demonstration video | [YOUTUBE_URL] |
 
 The assignment brief normally defines a two-member group. For this individual implementation, both variant digits have been provisionally set to the final digit of the student's index number. This is a working assumption, not an explicitly stated individual-submission rule in the brief.
@@ -279,7 +279,3 @@ java -jar minilang.jar run tests/mine/12_runtime_exponent.ml --scope=dynamic
 ## Reproducibility and Submission
 
 - The repository contains the source files, prebuilt JAR, variant, grammar, parse trees, test programs, and actual results.
-- Keep the repository private until the deadline and follow the brief's required post-deadline visibility period.
-- Complete and verify the demonstration video URL before tagging the final submission.
-- Keep the report and PowerPoint slides in the LMS submission ZIP, not in the repository.
-- The final commit must be tagged `final` before the deadline.
