@@ -9,8 +9,8 @@ MiniLang is a small expression language implemented as a Java 17 command-line ap
 | Name | Tasheela Jayawickrama |
 | Index number | 25440702 |
 | Submission | Individual |
-| Repository | https://github.com/Tasheela99/25440702_MCS2301_MiniLangAssignment.git |
-| Unlisted demonstration video | [YOUTUBE_URL] |
+| Repository | [https://github.com/Tasheela99/25440702_MCS2301_MiniLangAssignment.git] |
+| Unlisted demonstration video | [https://youtu.be/DxOizd-cikA] |
 
 The assignment brief normally defines a two-member group. For this individual implementation, both variant digits have been provisionally set to the final digit of the student's index number. This is a working assumption, not an explicitly stated individual-submission rule in the brief.
 
