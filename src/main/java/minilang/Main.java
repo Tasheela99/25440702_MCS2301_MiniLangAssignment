@@ -8,8 +8,10 @@ import java.nio.file.Path;
 import minilang.ast.AstPrinter;
 import minilang.ast.Expr;
 import minilang.exception.ParseException;
+import minilang.exception.TypeException;
 import minilang.lexer.Lexer;
 import minilang.parser.Parser;
+import minilang.typechecker.TypeChecker;
 
 public final class Main {
 
@@ -18,10 +20,14 @@ public final class Main {
 
     public static void main(String[] args) {
 
-        if (args.length != 2 || !args[0].equals("ast")) {
+        if (args.length != 2
+                || !(args[0].equals("ast")
+                || args[0].equals("check"))) {
+
             System.err.println(
-                    "Usage: java -jar minilang.jar ast FILE"
+                    "Usage: java -jar minilang.jar <ast|check> FILE"
             );
+
             return;
         }
 
@@ -38,14 +44,25 @@ public final class Main {
 
             Expr expression = parser.parse();
 
-            System.out.println(
-                    AstPrinter.print(expression)
-            );
+            if (args[0].equals("ast")) {
 
-        } catch (ParseException e) {
+                System.out.println(
+                        AstPrinter.print(expression)
+                );
+
+            } else {
+
+                new TypeChecker().check(expression);
+
+                System.out.println("OK");
+            }
+
+        } catch (ParseException | TypeException e) {
+
             System.out.println(e.getMessage());
 
         } catch (IOException e) {
+
             System.out.println(
                     "RUNTIME ERROR: cannot read input file"
             );
