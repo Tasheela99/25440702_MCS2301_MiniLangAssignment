@@ -1,17 +1,14 @@
 
 package minilang;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import minilang.ast.AstPrinter;
 import minilang.ast.Expr;
+import minilang.cli.CliOptions;
+import minilang.cli.SourceReader;
 import minilang.exception.EvaluationException;
 import minilang.exception.ParseException;
 import minilang.exception.TypeException;
 import minilang.interpreter.Interpreter;
-import minilang.interpreter.ScopeMode;
 import minilang.lexer.Lexer;
 import minilang.parser.Parser;
 import minilang.typechecker.TypeChecker;
@@ -23,75 +20,59 @@ public final class Main {
 
     public static void main(String[] args) {
 
-        boolean astCommand = args.length == 2
-                && args[0].equals("ast");
+        System.out.println(execute(args));
+    }
 
-        boolean checkCommand = args.length == 2
-                && args[0].equals("check");
-
-        boolean runCommand = args.length == 3
-                && args[0].equals("run")
-                && (args[2].equals("--scope=static")
-                        || args[2].equals("--scope=dynamic"));
-
-        if (!astCommand && !checkCommand && !runCommand) {
-
-            System.err.println(
-                    "Usage: java -jar minilang.jar "
-                            + "<ast|check> FILE "
-                            + "or run FILE "
-                            + "--scope=static|--scope=dynamic");
-
-            return;
-        }
+    public static String execute(String[] args) {
 
         try {
-            String source = Files.readString(
-                    Path.of(args[1]));
+            CliOptions options = CliOptions.parse(args);
+
+            String source = SourceReader.read(
+                    options.file()
+            );
 
             Lexer lexer = new Lexer(source);
 
             Parser parser = new Parser(
-                    lexer.tokenize());
+                    lexer.tokenize()
+            );
 
             Expr expression = parser.parse();
 
-            if (astCommand) {
+            return switch (options.command()) {
 
-                System.out.println(
-                        AstPrinter.print(expression));
+                case AST -> AstPrinter.print(expression);
 
-                return;
-            }
+                case CHECK -> {
 
-            new TypeChecker().check(expression);
+                    new TypeChecker().check(expression);
 
-            if (checkCommand) {
+                    yield "OK";
+                }
 
-                System.out.println("OK");
+                case RUN -> {
 
-                return;
-            }
+                    new TypeChecker().check(expression);
 
-            ScopeMode scopeMode = ScopeMode.fromFlag(
-                    args[2]);
+                    Interpreter interpreter =
+                            new Interpreter(
+                                    options.scopeMode()
+                            );
 
-            Interpreter interpreter = new Interpreter(
-                    scopeMode);
+                    yield interpreter
+                            .evaluate(expression)
+                            .toString();
+                }
+            };
 
-            System.out.println(
-                    interpreter.evaluate(expression));
-
-        } catch (ParseException
+        } catch (
+                ParseException
                 | TypeException
-                | EvaluationException e) {
+                | EvaluationException e
+        ) {
 
-            System.out.println(e.getMessage());
-
-        } catch (IOException e) {
-
-            System.out.println(
-                    "RUNTIME ERROR: cannot read input file");
+            return e.getMessage();
         }
     }
 }
