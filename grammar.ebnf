@@ -1,0 +1,53 @@
+
+Program = Expr, EOF ;
+
+Expr = Let
+     | If
+     | Or ;
+
+Let = "let", IDENTIFIER, "=", Expr, "in", Expr
+    | "let", "fun", IDENTIFIER, "(", IDENTIFIER, ")",
+      "=", Expr, "in", Expr ;
+
+If = "if", Expr, "then", Expr, "else", Expr ;
+
+Or = Or, "or", Xor
+   | Xor ;
+
+Xor = Xor, "xor", And
+    | And ;
+
+And = And, "and", Not
+    | Not ;
+
+Not = "not", Not
+    | Cmp ;
+
+Cmp = Add, [ ("<" | "=="), Add ] ;
+
+Add = Add, ("+" | "-"), Mul
+    | Mul ;
+
+Mul = Mul, ("*" | "/"), Pow
+    | Pow ;
+
+Pow = Atom, [ "^", Pow ] ;
+
+Atom = INTEGER
+     | "true"
+     | "false"
+     | IDENTIFIER
+     | IDENTIFIER, "(", Expr, ")"
+     | "max", "(", Expr, ",", Expr, ")"
+     | "(", Expr, ")" ;
+
+(* Lexical definitions *)
+
+(* INTEGER: one or more decimal digits. *)
+
+(* IDENTIFIER: a letter followed by zero or more
+   letters, digits or underscores, excluding keywords. *)
+
+(* EOF: end of input. *)
+
+(* Whitespace is ignored between tokens. *)
