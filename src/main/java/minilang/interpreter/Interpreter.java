@@ -1,6 +1,11 @@
 
 package minilang.interpreter;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Objects;
+import java.util.Set;
+
 import minilang.ast.BinaryOperator;
 import minilang.ast.Expr;
 import minilang.environment.RuntimeEnvironment;
@@ -8,44 +13,55 @@ import minilang.exception.EvaluationException;
 
 public final class Interpreter {
 
+    private final ScopeMode scopeMode;
+
+    private final Set<Value.FunctionValue> activeFunctions = Collections.newSetFromMap(
+            new IdentityHashMap<>());
+
+    public Interpreter() {
+        this(ScopeMode.STATIC);
+    }
+
+    public Interpreter(ScopeMode scopeMode) {
+        this.scopeMode = Objects.requireNonNull(
+                scopeMode,
+                "scopeMode");
+    }
+
     public Value evaluate(Expr expression) {
+        activeFunctions.clear();
+
         return eval(
                 expression,
-                RuntimeEnvironment.empty()
-        );
+                RuntimeEnvironment.empty());
     }
 
     private Value eval(
             Expr expr,
-            RuntimeEnvironment env
-    ) {
+            RuntimeEnvironment env) {
 
         if (expr instanceof Expr.IntLiteral literal) {
 
             return new Value.IntValue(
-                    literal.value()
-            );
+                    literal.value());
         }
 
         if (expr instanceof Expr.BoolLiteral literal) {
 
             return new Value.BoolValue(
-                    literal.value()
-            );
+                    literal.value());
         }
 
         if (expr instanceof Expr.Variable variable) {
 
             Value value = resolve(
                     variable.name(),
-                    env
-            );
+                    env);
 
             if (value instanceof Value.FunctionValue) {
                 throw new EvaluationException(
                         "Function cannot be used as a value: "
-                                + variable.name()
-                );
+                                + variable.name());
             }
 
             return value;
@@ -61,30 +77,25 @@ public final class Interpreter {
             return new Value.BoolValue(
                     !asBool(
                             eval(not.operand(), env),
-                            "Operator not"
-                    )
-            );
+                            "Operator not"));
         }
 
         if (expr instanceof Expr.Let let) {
 
             Value value = eval(
                     let.value(),
-                    env
-            );
+                    env);
 
             return eval(
                     let.body(),
-                    env.bind(let.name(), value)
-            );
+                    env.bind(let.name(), value));
         }
 
         if (expr instanceof Expr.If conditional) {
 
             boolean condition = asBool(
                     eval(conditional.condition(), env),
-                    "If condition"
-            );
+                    "If condition");
 
             return condition
                     ? eval(conditional.thenBranch(), env)
@@ -93,98 +104,95 @@ public final class Interpreter {
 
         if (expr instanceof Expr.FunctionDef function) {
 
-            Value.FunctionValue closure =
-                    new Value.FunctionValue(
-                            function.parameter(),
-                            function.functionBody(),
-                            env
-                    );
+            Value.FunctionValue closure = new Value.FunctionValue(
+                    function.parameter(),
+                    function.functionBody(),
+                    env);
 
             return eval(
                     function.body(),
-                    env.bind(function.name(), closure)
-            );
+                    env.bind(function.name(), closure));
         }
 
         if (expr instanceof Expr.Call call) {
 
             Value callee = resolve(
                     call.name(),
-                    env
-            );
+                    env);
 
             if (!(callee instanceof Value.FunctionValue function)) {
 
                 throw new EvaluationException(
-                        "Not a function: " + call.name()
-                );
+                        "Not a function: " + call.name());
             }
 
             Value argument = eval(
                     call.argument(),
-                    env
-            );
+                    env);
 
             asInt(
                     argument,
-                    "Argument of " + call.name()
-            );
+                    "Argument of " + call.name());
 
-            RuntimeEnvironment callEnv =
-                    function.closure().bind(
-                            function.parameter(),
-                            argument
-                    );
+            RuntimeEnvironment baseEnv = scopeMode == ScopeMode.STATIC
+                        ? function.closure()
+                        : env;
 
-            Value result = eval(
-                    function.body(),
-                    callEnv
-            );
+            RuntimeEnvironment callEnv = baseEnv.bind(
+                    function.parameter(),
+                    argument);
 
-            asInt(
-                    result,
-                    "Return value of " + call.name()
-            );
+            if (!activeFunctions.add(function)) {
 
-            return result;
+                    throw new EvaluationException(
+                            "Recursive function call: " + call.name());
+            }
+
+            try {
+                    Value result = eval(
+                            function.body(),
+                            callEnv);
+
+                    asInt(
+                            result,
+                            "Return value of " + call.name());
+
+                    return result;
+
+            } finally {
+                    activeFunctions.remove(function);
+            }
         }
 
         if (expr instanceof Expr.Max max) {
 
             int left = asInt(
                     eval(max.left(), env),
-                    "First argument of max"
-            );
+                    "First argument of max");
 
             int right = asInt(
                     eval(max.right(), env),
-                    "Second argument of max"
-            );
+                    "Second argument of max");
 
             return new Value.IntValue(
-                    Math.max(left, right)
-            );
+                    Math.max(left, right));
         }
 
         throw new IllegalArgumentException(
-                "Unsupported expression: " + expr
-        );
+                "Unsupported expression: " + expr);
     }
 
     private Value evalBinary(
             Expr.Binary binary,
-            RuntimeEnvironment env
-    ) {
+            RuntimeEnvironment env) {
 
         Value left = eval(
                 binary.left(),
-                env
-        );
+                env);
 
         BinaryOperator operator = binary.operator();
 
-        String context =
-                "Operator " + operator.symbol();
+        String context = "Operator " + operator.symbol();
 
         if (operator == BinaryOperator.AND) {
 
@@ -192,9 +200,7 @@ public final class Interpreter {
                     asBool(left, context)
                             && asBool(
                                     eval(binary.right(), env),
-                                    context
-                            )
-            );
+                                    context));
         }
 
         if (operator == BinaryOperator.OR) {
@@ -203,22 +209,18 @@ public final class Interpreter {
                     asBool(left, context)
                             || asBool(
                                     eval(binary.right(), env),
-                                    context
-                            )
-            );
+                                    context));
         }
 
         Value right = eval(
                 binary.right(),
-                env
-        );
+                env);
 
         if (operator == BinaryOperator.XOR) {
 
             return new Value.BoolValue(
                     asBool(left, context)
-                            ^ asBool(right, context)
-            );
+                            ^ asBool(right, context));
         }
 
         int a = asInt(left, context);
@@ -227,41 +229,38 @@ public final class Interpreter {
         return switch (operator) {
 
             case ADD ->
-                    new Value.IntValue(a + b);
+                new Value.IntValue(a + b);
 
             case SUBTRACT ->
-                    new Value.IntValue(a - b);
+                new Value.IntValue(a - b);
 
             case MULTIPLY ->
-                    new Value.IntValue(a * b);
+                new Value.IntValue(a * b);
 
             case DIVIDE ->
-                    new Value.IntValue(divide(a, b));
+                new Value.IntValue(divide(a, b));
 
             case POWER ->
-                    new Value.IntValue(power(a, b));
+                new Value.IntValue(power(a, b));
 
             case LESS_THAN ->
-                    new Value.BoolValue(a < b);
+                new Value.BoolValue(a < b);
 
             case EQUALS ->
-                    new Value.BoolValue(a == b);
+                new Value.BoolValue(a == b);
 
             case AND, OR, XOR ->
-                    throw new IllegalStateException(
-                            "Boolean operator already handled"
-                    );
+                throw new IllegalStateException(
+                        "Boolean operator already handled");
         };
     }
 
     private int divide(
             int dividend,
-            int divisor
-    ) {
+            int divisor) {
         if (divisor == 0) {
             throw new EvaluationException(
-                    "Division by zero"
-            );
+                    "Division by zero");
         }
 
         return dividend / divisor;
@@ -269,12 +268,10 @@ public final class Interpreter {
 
     private int power(
             int base,
-            int exponent
-    ) {
+            int exponent) {
         if (exponent < 0) {
             throw new EvaluationException(
-                    "Negative exponent"
-            );
+                    "Negative exponent");
         }
 
         int result = 1;
@@ -297,38 +294,32 @@ public final class Interpreter {
 
     private Value resolve(
             String name,
-            RuntimeEnvironment env
-    ) {
+            RuntimeEnvironment env) {
 
         return env.lookup(name)
                 .orElseThrow(() -> new EvaluationException(
-                        "Undeclared name: " + name
-                ));
+                        "Undeclared name: " + name));
     }
 
     private int asInt(
             Value value,
-            String context
-    ) {
+            String context) {
         if (value instanceof Value.IntValue integer) {
             return integer.value();
         }
 
         throw new EvaluationException(
-                context + ": expected int"
-        );
+                context + ": expected int");
     }
 
     private boolean asBool(
             Value value,
-            String context
-    ) {
+            String context) {
         if (value instanceof Value.BoolValue bool) {
             return bool.value();
         }
 
         throw new EvaluationException(
-                context + ": expected bool"
-        );
+                context + ": expected bool");
     }
 }
